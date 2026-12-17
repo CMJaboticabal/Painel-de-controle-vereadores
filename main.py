@@ -29,74 +29,15 @@ from admin_vereadores import VereadoresAdminDialog
 from tela_plenario import TelaPlenario
 from tela_plenario_lateral import TelaPlenarioLateral
 from session_config import SessionConfig
+from arduino_worker import ArduinoConnectionThread
+from tribuna_utils import (
+    APARTE_TOLERANCE_SECONDS, api_post, calcular_tempo_descontado, create_app_mutex,
+)
 
-
-# Mutex para detecção pelo instalador
-MUTEX_NAME = "PainelControleTribunaMutex"
-
-# Tolerância de aparte: tempo usado no aparte que NÃO é descontado do orador original
-APARTE_TOLERANCE_SECONDS = 60  # 1 minuto
-_mutex_handle = None
-
-def create_app_mutex():
-    global _mutex_handle
-    try:
-        kernel32 = ctypes.windll.kernel32
-        _mutex_handle = kernel32.CreateMutexW(None, False, MUTEX_NAME)
-        # Se GetLastError retornar 183 (ERROR_ALREADY_EXISTS), o mutex já existe
-        if kernel32.GetLastError() == 183:
-            return False
-        return True
-    except Exception:
-        return True # Fallback se falhar por algum motivo
 
 # Inicializar LOG
 # Deve ser chamado antes de qlqr outra coisa
 logger_setup.setup_logger("painel")
-
-def api_post(endpoint, data):
-    """Envia comando HTTP POST para o servidor Flask em background"""
-    def run():
-        try:
-            url = f"http://127.0.0.1:5000/api/action/{endpoint}"
-            req = urllib.request.Request(url)
-            req.add_header('Content-Type', 'application/json')
-            jsondata = json.dumps(data).encode('utf-8')
-            req.add_header('Content-Length', len(jsondata))
-            with urllib.request.urlopen(req, jsondata, timeout=1) as response:
-                pass # Sucesso
-        except Exception as e:
-            # Silencioso em caso de erro de conexão (server offline)
-            # print(f"Erro API ({endpoint}): {e}")
-            pass
-    
-    threading.Thread(target=run, daemon=True).start()
-
-
-
-class ArduinoConnectionThread(QThread):
-    """Thread para conectar ao Arduino sem travar a GUI"""
-    finished = Signal(bool)
-    
-    def __init__(self, arduino_controller, preferred_port=None):
-        super().__init__()
-        self.arduino = arduino_controller
-        self.preferred_port = preferred_port
-        
-    def run(self):
-        connected = False
-        # Tentar porta preferida primeiro
-        if self.preferred_port:
-             print(f"DEBUG: Tentando conectar Arduino na porta salva: {self.preferred_port}")
-             connected = self.arduino.connect(self.preferred_port)
-        
-        # Se falhou ou não tinha preferida, auto-discovery
-        if not connected:
-            if self.preferred_port:
-                print("DEBUG: Conexão na porta salva falhou. Tentando auto-conexão...")
-            connected = self.arduino.connect()
-            
-        self.finished.emit(connected)
 
 class PainelPresidente(QMainWindow):
     """Janela principal do Painel do Presidente"""
@@ -1402,12 +1343,9 @@ class PainelPresidente(QMainWindow):
             tempo_gasto = self.aparte_total_seconds - self.remaining_seconds
             if tempo_gasto < 0: tempo_gasto = 0
             
-        if self.session_config.get_aparte_tolerance_enabled():
-            tempo_descontado = max(0, tempo_gasto - APARTE_TOLERANCE_SECONDS)
-            tolerancia_msg = f"{APARTE_TOLERANCE_SECONDS}s (ativa)"
-        else:
-            tempo_descontado = tempo_gasto
-            tolerancia_msg = "desativada"
+        tolerancia_ativa = self.session_config.get_aparte_tolerance_enabled()
+        tempo_descontado = calcular_tempo_descontado(tempo_gasto, tolerancia_ativa)
+        tolerancia_msg = f"{APARTE_TOLERANCE_SECONDS}s (ativa)" if tolerancia_ativa else "desativada"
         print(
             f"DEBUG: Tempo gasto no aparte: {tempo_gasto}s | "
             f"Tolerância: {tolerancia_msg} | "

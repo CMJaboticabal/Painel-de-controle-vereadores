@@ -11,8 +11,8 @@ ARDUINO_TIMEOUT = 1.0
 ARDUINO_AUTO_RECONNECT = True
 ARDUINO_RECONNECT_DELAY = 3  # segundos
 # Caracteres enviados ao firmware (ver arduino_relay_control.ino)
-ARDUINO_CMD_OPEN_AUDIO = '0'
-ARDUINO_CMD_CUT_AUDIO = '1'
+ARDUINO_CMD_OPEN_AUDIO = '1'  # relé desligado, contato NC fechado: som passa
+ARDUINO_CMD_CUT_AUDIO = '0'   # relé ligado, contato NC aberto: som cortado
 
 # Lower Third
 LOWER_THIRD_DELAY = 10  # segundos

@@ -14,10 +14,10 @@ logger = logging.getLogger("arduino")
 # Valores vindos de config.py (com padrão seguro caso a chave não exista)
 BAUDRATE = getattr(config, 'ARDUINO_BAUDRATE', 9600)
 SERIAL_TIMEOUT = getattr(config, 'ARDUINO_TIMEOUT', 1.0)
-# Caracteres enviados ao firmware. Mantidos exatamente como já eram no código
-# (open='0', cut='1'); centralizados aqui para ficar fácil alinhar com o firmware.
-CMD_OPEN_AUDIO = getattr(config, 'ARDUINO_CMD_OPEN_AUDIO', '0')
-CMD_CUT_AUDIO = getattr(config, 'ARDUINO_CMD_CUT_AUDIO', '1')
+# Caracteres enviados ao firmware (arduino_relay_control.ino):
+# '1' = liberar áudio (relé OFF, NC fechado) e '0' = cortar áudio (relé ON).
+CMD_OPEN_AUDIO = getattr(config, 'ARDUINO_CMD_OPEN_AUDIO', '1')
+CMD_CUT_AUDIO = getattr(config, 'ARDUINO_CMD_CUT_AUDIO', '0')
 
 # Vendor IDs USB comuns de placas Arduino e conversores serial (CH340, FTDI, CP210x)
 KNOWN_USB_VIDS = {0x2341, 0x2A03, 0x1A86, 0x0403, 0x10C4}
@@ -130,16 +130,14 @@ class ArduinoController:
     def open_audio(self):
         """
         Liberar áudio.
-        Lógica Invertida para Relé NF (Normalmente Fechado):
-        Envia '0' para DESLIGAR o relé, permitindo que o contato repouse em Fechado (Som ON).
+        Envia o comando que DESLIGA o relé, deixando o contato NF fechado (Som ON).
         """
         return self.send_command(CMD_OPEN_AUDIO)
 
     def cut_audio(self):
         """
         Cortar áudio.
-        Lógica Invertida para Relé NF (Normalmente Fechado):
-        Envia '1' para LIGAR o relé, abrindo o contato NF (Som OFF).
+        Envia o comando que LIGA o relé, abrindo o contato NF (Som OFF).
         """
         return self.send_command(CMD_CUT_AUDIO)
 

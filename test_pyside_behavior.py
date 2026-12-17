@@ -1,29 +1,39 @@
+"""Documenta que QListWidgetItem.data() devolve CÓPIA dos dados (não referência).
 
-from PySide6.QtWidgets import QApplication, QListWidget, QListWidgetItem
-from PySide6.QtCore import Qt
+Por isso o código do painel precisa chamar setData() ao alterar um vereador.
+"""
 
-app = QApplication([])
+import os
+import unittest
 
-list_widget = QListWidget()
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-original_data = {"id": 1, "name": "Original"}
-item = QListWidgetItem("Test Item")
-item.setData(Qt.ItemDataRole.UserRole, original_data)
-list_widget.addItem(item)
+try:
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QListWidget, QListWidgetItem
+except ImportError:  # PySide6 ausente
+    QApplication = None
 
-# Retrieve data
-retrieved_data = item.data(Qt.ItemDataRole.UserRole)
 
-print(f"Original ID: {id(original_data)}")
-print(f"Retrieved ID: {id(retrieved_data)}")
+@unittest.skipIf(QApplication is None, "PySide6 não instalado")
+class TestQListWidgetItemData(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
 
-# Modify retrieved
-retrieved_data["name"] = "Modified"
+    def test_data_retorna_copia(self):
+        lista = QListWidget()
+        original = {"id": 1, "name": "Original"}
+        item = QListWidgetItem("Item")
+        item.setData(Qt.ItemDataRole.UserRole, original)
+        lista.addItem(item)
 
-# Check original
-print(f"Original Name after modification: {original_data['name']}")
+        recuperado = item.data(Qt.ItemDataRole.UserRole)
+        recuperado["name"] = "Modified"
 
-if original_data['name'] == "Modified":
-    print("It is a REFERENCE (Updates work)")
-else:
-    print("It is a COPY (Updates FAIL)")
+        self.assertEqual(original["name"], "Original")
+        self.assertEqual(item.data(Qt.ItemDataRole.UserRole)["name"], "Original")
+
+
+if __name__ == "__main__":
+    unittest.main()

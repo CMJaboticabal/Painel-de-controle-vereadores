@@ -3,7 +3,9 @@ Sistema de Controle de Tribuna Parlamentar
 Servidor Flask-SocketIO para comunicação com Lower Third Web
 """
 
-from flask import Flask, render_template, jsonify, send_file
+from functools import wraps
+import secrets
+from flask import Flask, render_template, jsonify, send_file, request, abort
 from flask_socketio import SocketIO, emit
 from flask_cors import CORS
 import json
@@ -20,9 +22,34 @@ from session_config import SessionConfig
 
 # Configuração do Flask
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'tribuna-parlamentar-2024'
-CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+# Chave gerada a cada execução (o app não usa sessões); pode ser fixada via env.
+app.config['SECRET_KEY'] = os.environ.get('PAINEL_SECRET_KEY') or secrets.token_hex(32)
+
+# CORS apenas nas rotas de LEITURA. As rotas de controle (/api/action/*) não
+# recebem cabeçalhos CORS, então páginas web de terceiros não conseguem
+# disparar comandos no painel a partir do navegador do operador.
+CORS(app, resources={r"/api/(state|config|vereadores|session/.*)": {"origins": "*"}})
+
+# Socket.IO: sem cors_allowed_origins="*" só aceita origem igual à do servidor
+# (suficiente para o Lower Third servido por este mesmo host).
+socketio = SocketIO(app, async_mode='threading')
+
+LOOPBACK_ADDRS = ('127.0.0.1', '::1', '::ffff:127.0.0.1')
+
+
+def is_local_request():
+    """True se a requisição vem da própria máquina (o painel desktop)."""
+    return request.remote_addr in LOOPBACK_ADDRS
+
+
+def local_only(view):
+    """Restringe rotas de controle ao próprio computador."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not is_local_request():
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapper
 
 # Estado global do sistema
 system_state = {
@@ -127,16 +154,15 @@ def get_config():
         'delay_seconds': system_state['delay_seconds']
     })
 
-from flask import request
-
 # ===================================
 # Rotas de Controle HTTP (API para o Desktop)
 # ===================================
 
 @app.route('/api/action/timer', methods=['POST'])
+@local_only
 def action_timer():
     """Receber comando do timer via HTTP"""
-    data = request.json
+    data = request.get_json(silent=True) or {}
     action = data.get('action') # start, pause, stop, update
     
     if action == 'start':
@@ -151,28 +177,32 @@ def action_timer():
     return jsonify({'status': 'ok'})
 
 @app.route('/api/action/speaker', methods=['POST'])
+@local_only
 def action_speaker():
     """Receber orador via HTTP"""
-    data = request.json
+    data = request.get_json(silent=True) or {}
     speaker = data.get('speaker')
     server_update_speaker(speaker)
     return jsonify({'status': 'ok'})
 
 @app.route('/api/action/audio', methods=['POST'])
+@local_only
 def action_audio():
     """Controle de áudio via HTTP"""
-    data = request.json
+    data = request.get_json(silent=True) or {}
     server_update_audio(data.get('muted'))
     return jsonify({'status': 'ok'})
 
 @app.route('/api/action/arduino', methods=['POST'])
+@local_only
 def action_arduino():
     """Status arduino via HTTP"""
-    data = request.json
+    data = request.get_json(silent=True) or {}
     server_update_arduino(data.get('connected'))
     return jsonify({'status': 'ok'})
 
 @app.route('/api/action/config_update', methods=['POST'])
+@local_only
 def action_config_update():
     """Notificar atualização de configuração"""
     socketio.emit('config_updated')
@@ -236,13 +266,21 @@ def handle_disconnect():
 # Mantemos os handlers antigos para compatibilidade caso algum cliente tente enviar
 @socketio.on('timer_start')
 def handle_timer_start(data):
+    if not is_local_request():
+        return
+    data = data or {}
     server_update_timer(True, False, data.get('remaining_seconds'), data.get('total_seconds'))
 
 @socketio.on('timer_stop')
 def handle_timer_stop():
+    if not is_local_request():
+        return
     server_update_timer(False, False, system_state['timer']['total_seconds'])
 
-def run_server(host='0.0.0.0', port=5000, debug=False):
+def run_server(host=None, port=5000, debug=False):
+    # Padrão 0.0.0.0 para o OBS/Lower Third poder rodar em outro computador da
+    # rede; use PAINEL_HOST=127.0.0.1 para aceitar somente a própria máquina.
+    host = host or os.environ.get('PAINEL_HOST', '0.0.0.0')
     print(f"""
 ╔══════════════════════════════════════════════════════════════╗
 ║  🏛️  Sistema de Controle de Tribuna Parlamentar             ║

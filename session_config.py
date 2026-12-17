@@ -109,7 +109,15 @@ class SessionConfig:
                 # Exibir ano na tela secundária (cabeçalho / layout lateral)
                 self.secondary_show_year = bool(data.get('secondary_show_year', True))
                 
-        except FileNotFoundError:
+        except (FileNotFoundError, ValueError, TypeError, AttributeError) as e:
+            # Arquivo ausente, JSON corrompido ou valores inválidos: usa padrões.
+            # Em caso de corrupção, preserva uma cópia para recuperação manual.
+            if not isinstance(e, FileNotFoundError):
+                print(f"Configuração inválida ({e}); usando padrões.")
+                try:
+                    shutil.copy2(self.config_path, self.config_path + '.corrupt')
+                except OSError:
+                    pass
             self.logo_path = None
             self.session_name = ''
             self.city_name = ''

@@ -10,6 +10,9 @@ ARDUINO_BAUDRATE = 9600
 ARDUINO_TIMEOUT = 1.0
 ARDUINO_AUTO_RECONNECT = True
 ARDUINO_RECONNECT_DELAY = 3  # segundos
+# Caracteres enviados ao firmware (ver arduino_relay_control.ino)
+ARDUINO_CMD_OPEN_AUDIO = '0'
+ARDUINO_CMD_CUT_AUDIO = '1'
 
 # Lower Third
 LOWER_THIRD_DELAY = 10  # segundos

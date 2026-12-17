@@ -2033,7 +2033,7 @@ def main():
     import threading
     print("🚀 Iniciando servidor Flask-SocketIO (Integrado) - Acessível na Rede...")
     # host='0.0.0.0' libera o acesso para outros computadores na mesma rede WiFi/Cabo
-    server_thread = threading.Thread(target=server.run_server, kwargs={'host': '0.0.0.0', 'debug': False}, daemon=True)
+    server_thread = threading.Thread(target=server.run_server, kwargs={'debug': False}, daemon=True)
     server_thread.start()
     
     # Aguardar um pouco para garantir que servidor subiu

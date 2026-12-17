@@ -1,0 +1,4 @@
+# Dependencias de desenvolvimento/build (nao necessarias para executar o painel)
+-r requirements.txt
+Pillow>=10.0.0   # gerar_icon_ico.py
+pyinstaller>=6.0.0   # empacotamento (.spec)

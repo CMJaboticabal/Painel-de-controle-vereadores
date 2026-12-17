@@ -1,7 +1,26 @@
+import logging
 import serial
 import serial.tools.list_ports
 import time
 import threading
+
+try:
+    import config
+except ImportError:  # pragma: no cover - config.py sempre existe no projeto
+    config = None
+
+logger = logging.getLogger("arduino")
+
+# Valores vindos de config.py (com padrão seguro caso a chave não exista)
+BAUDRATE = getattr(config, 'ARDUINO_BAUDRATE', 9600)
+SERIAL_TIMEOUT = getattr(config, 'ARDUINO_TIMEOUT', 1.0)
+# Caracteres enviados ao firmware (arduino_relay_control.ino):
+# '1' = liberar áudio (relé OFF, NC fechado) e '0' = cortar áudio (relé ON).
+CMD_OPEN_AUDIO = getattr(config, 'ARDUINO_CMD_OPEN_AUDIO', '1')
+CMD_CUT_AUDIO = getattr(config, 'ARDUINO_CMD_CUT_AUDIO', '0')
+
+# Vendor IDs USB comuns de placas Arduino e conversores serial (CH340, FTDI, CP210x)
+KNOWN_USB_VIDS = {0x2341, 0x2A03, 0x1A86, 0x0403, 0x10C4}
 
 class ArduinoController:
     """Controlador para comunicação Serial com Arduino"""
@@ -11,21 +30,24 @@ class ArduinoController:
         self.port = None
         self.is_connected = False
         self.on_connection_change = None # Callback function (bool, port_name)
-        self.lock = threading.Lock()
+        # RLock: send_command() chama connect()/disconnect() com o lock já adquirido
+        self.lock = threading.RLock()
         
     def find_arduino(self):
-        """Tenta encontrar uma porta serial com Arduino conectado"""
+        """Tenta encontrar a porta serial de um Arduino (ou conversor USB-serial)."""
         ports = list(serial.tools.list_ports.comports())
+
+        # 1) Placas reconhecidas por nome ou Vendor ID
         for port in ports:
-            # Lógica simples: tenta conectar em portas com descrição típica ou todas COM disponíveis
-            # Em Windows, Arduinos geralmente aparecem como "USB Serial Device" ou "Arduino Uno"
-            if "Arduino" in port.description or "USB Serial" in port.description:
+            desc = port.description or ""
+            if "Arduino" in desc or "USB Serial" in desc or port.vid in KNOWN_USB_VIDS:
                 return port.device
-        
-        # Se não achou por nome, retorna a primeira COM disponível (fallback)
-        if ports:
-            return ports[0].device
-            
+
+        # 2) Qualquer outra porta USB (ignora Bluetooth, console etc.)
+        for port in ports:
+            if port.vid is not None:
+                return port.device
+
         return None
 
     def connect(self, port_name=None):
@@ -37,25 +59,25 @@ class ArduinoController:
             port = port_name if port_name else self.find_arduino()
             
             if not port:
-                print("Nenhum Arduino encontrado.")
+                logger.warning("Nenhum Arduino encontrado.")
                 if self.on_connection_change:
                     self.on_connection_change(False, None)
                 return False
                 
             try:
-                self.serial = serial.Serial(port, 9600, timeout=1)
+                self.serial = serial.Serial(port, BAUDRATE, timeout=SERIAL_TIMEOUT)
                 time.sleep(2) # Aguarda inicialização do Arduino (reset)
                 
                 self.port = port
                 self.is_connected = True
-                print(f"Arduino conectado em {port}")
+                logger.info("Arduino conectado em %s", port)
                 
                 if self.on_connection_change:
                     self.on_connection_change(True, port)
                     
                 return True
             except Exception as e:
-                print(f"Erro ao conectar Arduino em {port}: {e}")
+                logger.error("Erro ao conectar Arduino em %s: %s", port, e)
                 self.is_connected = False
                 if self.on_connection_change:
                     self.on_connection_change(False, None)
@@ -89,7 +111,7 @@ class ArduinoController:
         """Envia um comando para o Arduino"""
         with self.lock:
             if not self.is_connected or not self.serial:
-                print(f"Erro: Tentativa de enviar comando '{command}' sem conexão.")
+                logger.warning("Comando '%s' sem conexão; tentando reconectar.", command)
                 # Tenta reconectar automaticamente
                 if not self.connect():
                     return False
@@ -98,28 +120,26 @@ class ArduinoController:
                 # Envia comando com quebra de linha
                 cmd_str = f"{command}\n"
                 self.serial.write(cmd_str.encode('utf-8'))
-                print(f"Comando enviado Arduino: {command}")
+                logger.info("Comando enviado Arduino: %s", command)
                 return True
             except Exception as e:
-                print(f"Erro ao enviar comando serial: {e}")
+                logger.error("Erro ao enviar comando serial: %s", e)
                 self.disconnect() # Assume desconexão em erro de escrita
                 return False
 
     def open_audio(self):
         """
         Liberar áudio.
-        Lógica Invertida para Relé NF (Normalmente Fechado):
-        Envia '0' para DESLIGAR o relé, permitindo que o contato repouse em Fechado (Som ON).
+        Envia o comando que DESLIGA o relé, deixando o contato NF fechado (Som ON).
         """
-        self.send_command('0')
+        return self.send_command(CMD_OPEN_AUDIO)
 
     def cut_audio(self):
         """
         Cortar áudio.
-        Lógica Invertida para Relé NF (Normalmente Fechado):
-        Envia '1' para LIGAR o relé, abrindo o contato NF (Som OFF).
+        Envia o comando que LIGA o relé, abrindo o contato NF (Som OFF).
         """
-        self.send_command('1')
+        return self.send_command(CMD_CUT_AUDIO)
 
     def check_connection(self):
         """Verifica se a porta ainda está acessível"""

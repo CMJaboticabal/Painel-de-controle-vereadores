@@ -1,5 +1,7 @@
 # Planejamento: Criação do Instalador e Executável (.exe)
 
+> **Nota (histórico):** este planejamento já foi executado — o instalador é gerado com `COMPILAR_INSTALADOR.bat` / `setup_script.iss` e publicado como Release (`publicar_release.ps1`). Mantido como referência do processo.
+
 Este documento detalha o processo para transformar o **Sistema de Controle de Tribuna** (Python) em um software Windows instalável e independente.
 
 ## 🛠️ Ferramentas Necessárias

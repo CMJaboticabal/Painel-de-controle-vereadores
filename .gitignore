@@ -61,3 +61,8 @@ fotos/*
 *.bak
 *.backup
 .agent_changelog.md
+
+# Artefatos de build (publicar como assets de Release no GitHub)
+Output/
+build_log.txt
+*.zip

@@ -1,113 +1,55 @@
-Roadmap: Sistema de Controle de Tribuna Parlamentar
+# Roadmap: Sistema de Controle de Tribuna Parlamentar
 
-Este documento estabelece as fases de desenvolvimento, tecnologias e arquitetura do sistema de controle de tempo e áudio.
+Estado atual: **v1.8.0**. Legenda: ✅ feito · 🔄 em andamento · 📋 planejado.
 
-1. Tecnologias Propostas
+## 1. Tecnologias
 
-Core (Backend & Desktop)
+- **Linguagem:** Python 3.11+
+- **Interface desktop:** PySide6 (Painel do Presidente + telas secundárias)
+- **Servidor interno:** Flask + Flask-SocketIO (porta 5000), serve o Lower Third para o OBS
+- **Hardware:** Arduino + relé 5V via `pyserial`
+- **Lower Third:** HTML5/CSS3/JavaScript com Socket.IO
+- **Distribuição:** PyInstaller + Inno Setup (instalador Windows)
 
-Linguagem: Python 3.11+
+## 2. Arquitetura
 
-Interface Desktop (Monitor 1 e 2): PyQt6 ou PySide6.
+Processo único com várias saídas: Monitor 1 (operador), Monitor 2 / público (plenário, com seleção do monitor), porta serial (relé), e servidor HTTP/WebSocket para o OBS.
 
-Motivo: Permite criar janelas independentes para cada monitor e gerenciar processos pesados sem travar a interface.
+## 3. Fases
 
-Servidor Web Interno: Flask + Flask-SocketIO.
+### Fase 1 — Fundação e servidor local ✅
+- ✅ Servidor Flask-SocketIO e cadastro de vereadores (`vereadores.json`, presets)
+- ✅ Comunicação serial com o Arduino
 
-Motivo: Responsável por servir a página da Lower Third para o OBS e garantir sincronia via WebSocket.
+### Fase 2 — Hardware e corte de áudio ✅
+- ✅ Firmware (`arduino_relay_control.ino`) com lógica fail-safe e timeout de 5 s
+- 🔄 Validar em hardware real o mapeamento dos comandos (`ARDUINO_CMD_*` em `config.py`)
 
-Comunicação & Hardware
+### Fase 3 — Interfaces desktop ✅
+- ✅ Painel do Presidente: listagem, presets de tempo, play/pause/stop, apartes (com tolerância de 1 min)
+- ✅ Tela do plenário (clássica e lateral), seleção de monitor, tema e fundo personalizáveis
+- ✅ Importação de vereadores por CSV
 
-Comunicação Serial: pyserial.
+### Fase 4 — Lower Third web ✅
+- ✅ Página transparente com animações e delay configurável (`LOWER_THIRD_DELAY`)
 
-Microcontrolador: Arduino (Uno ou Nano).
+### Fase 5 — Integração, testes e distribuição 🔄
+- ✅ Instalador Windows e auto-atualização via GitHub Releases
+- ✅ Testes automatizados e CI (GitHub Actions)
+- 🔄 Teste de estresse: quedas de USB e reconexão automática do Arduino
+- 📋 Teste de sincronia entre cronômetro do plenário e Lower Third com delay
 
-Atuador: Módulo Relé 5V (para interrupção física do sinal de áudio).
+## 4. Próximos passos
 
-Frontend (Lower Third)
+- 📋 Dividir `main.py` e `admin_vereadores.py` em módulos menores
+- 📋 Substituir `print` por `logging` nos demais módulos
+- 📋 Ampliar a cobertura de testes (servidor, lógica de timer e apartes)
 
-Tecnologias: HTML5, CSS3 (Animações), JavaScript (Socket.io-client).
+## 5. Hardware (lista de compras)
 
-2. Arquitetura do Sistema
+- Arduino Uno ou Nano + cabo USB
+- Módulo relé 5V (1 ou 2 canais) — o firmware atual comanda 2 canais (pinos 7 e 8)
+- Cabo de áudio (XLR ou P10) para o jumper de corte
+- Caixa de proteção para o Arduino
 
-O sistema funcionará como um Processo Único com múltiplas saídas:
-
-Monitor 1 (Operador): Painel de controle administrativo.
-
-Monitor 2 (Plenário): Janela Fullscreen (Foto + Cronômetro).
-
-Porta Serial (USB): Comando para o Relé do Arduino.
-
-Servidor HTTP (Porta 5000): Stream de dados para a Lower Third Web.
-
-3. Fases de Desenvolvimento
-
-Fase 1: Fundação e Servidor Local (Semana 1)
-
-[ ] Configuração do ambiente virtual Python.
-
-[ ] Implementação do servidor Flask-SocketIO básico.
-
-[ ] Criação do banco de dados local (vereadores.json) para armazenar nomes, partidos e caminhos das fotos.
-
-[ ] Script de teste de comunicação Serial com o Arduino.
-
-Fase 2: Hardware e Corte de Áudio (Semana 1)
-
-[ ] Codificação do Firmware Arduino (.ino).
-
-[ ] Montagem do circuito de teste com LED (simulando o relé).
-
-[ ] Implementação da lógica de segurança: Se o software fechar, o relé deve (por padrão) cortar o som.
-
-Fase 3: Interfaces Desktop (Semana 2)
-
-[ ] Painel do Presidente (Monitor 1):
-
-Listagem de vereadores.
-
-Seletor de tempo pré-definido.
-
-Botões Play/Pause/Stop.
-
-[ ] Painel do Plenário (Monitor 2):
-
-Lógica de "Janela Secundária" detectando o segundo monitor automaticamente.
-
-Design responsivo para exibir a foto do vereador em alta resolução.
-
-Fase 4: Lower Third Web (Semana 2)
-
-[ ] Desenvolvimento da página HTML/CSS transparente.
-
-[ ] Implementação do Buffer de Delay:
-
-O evento de início chega via Socket.
-
-O JavaScript inicia um setTimeout(10000) antes de disparar a animação de entrada.
-
-Fase 5: Integração e Testes (Semana 3)
-
-[ ] Teste de sincronia: Garantir que o cronômetro do Plenário e da Lower Third terminem juntos, apesar do atraso na entrada da imagem.
-
-[ ] Teste de estresse: Simular quedas de conexão USB e reconexão automática do Arduino.
-
-[ ] Ajuste fino das animações da Lower Third.
-
-4. Requisitos de Hardware (Lista de Compras)
-
-Arduino Uno ou Nano + Cabo USB.
-
-Módulo Relé 5V de 1 Canal.
-
-Cabo de Áudio (XLR ou P10) para confecção do "Jumper" de corte.
-
-Caixa de Proteção para o Arduino (evitar interferências eletromagnéticas próximas à mesa de som).
-
-5. Próximos Passos Imediatos
-
-Definir o layout visual da Lower Third (cores, fontes da câmara).
-
-Validar a porta COM do Arduino no computador principal.
-
-Iniciar o desenvolvimento do Servidor Python Base.
+Detalhes de montagem: `HARDWARE_E_MONTAGEM.md` e `Manual_de_Hardware.html`.

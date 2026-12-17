@@ -1,6 +1,6 @@
 # Sistema de Controle de Tribuna Parlamentar
 
-Sistema profissional para gerenciamento de tempo de fala, apartes e exibição em telão para Câmaras Municipais. Desenvolvido em Python com interface moderna em PyQt6 e integração com Arduino para controle de hardware.
+Sistema profissional para gerenciamento de tempo de fala, apartes e exibição em telão para Câmaras Municipais. Desenvolvido em Python com interface moderna em PySide6 (Qt) e integração com Arduino para controle de hardware.
 
 ## 🚀 Funcionalidades Principais
 
@@ -12,13 +12,13 @@ Sistema profissional para gerenciamento de tempo de fala, apartes e exibição e
 *   **Servidor Web Integrado:** API local e WebSocket para integração com OBS Studio (Lower Thirds) e tablets.
 *   **Cadastro de Vereadores:** Gerenciamento fácil com fotos e dados partidários.
 
-## �️ Requisitos do Sistema
+## 🛠️ Requisitos do Sistema
 
-*   Windows 10 ou 11 (64 bits)
-*   Python 3.10 ou superior
+*   Windows 10 ou 11 (64 bits) — há também suporte para desenvolvimento no macOS (`run_mac.sh`)
+*   Python 3.11 ou superior (ou use o instalador `.exe` das [Releases](../../releases), que já inclui tudo)
 *   Driver CH340 (para comunicação com Arduino, incluído na pasta do projeto)
 
-## � Instalação e Configuração Inicial
+## 📦 Instalação e Configuração Inicial
 
 1.  **Clone ou Baixe o Repositório:**
     Certifique-se de que todos os arquivos estejam em uma pasta acessível.
@@ -63,7 +63,23 @@ As informações do orador e tempo serão atualizadas em tempo real na transmiss
 *   `server.py`: Servidor Web/API para integrações.
 *   `vereadores.json`: Banco de dados dos parlamentares.
 *   `fotos/`: Diretório para armazenar as fotos dos vereadores (formato PNG/JPG).
-*   `logs/`: Registros de funcionamento e erros para suporte.
+*   `arduino_relay_control/`: firmware do Arduino (relé fail-safe: sem energia/USB, o som permanece aberto).
+*   `config.py` / `session_config.py`: configurações do sistema e da sessão.
+*   `templates/lower_third.html`: página do Lower Third para o OBS.
+*   Logs: `%LOCALAPPDATA%\PainelControleTribuna\logs\` (no macOS/Linux, dentro da pasta pessoal).
+
+## 🔒 Rede e Segurança
+
+*   O servidor escuta em `0.0.0.0:5000` para que o OBS possa rodar em outro computador da rede. Para aceitar somente a própria máquina, defina `PAINEL_HOST=127.0.0.1` antes de iniciar.
+*   Comandos de controle (timer, orador, áudio) só são aceitos do próprio computador; as páginas de leitura (Lower Third) ficam acessíveis na rede.
+
+## 🧪 Testes
+
+```bash
+python -m unittest discover -p "test_*.py"
+```
+
+(Em ambientes sem tela, use `QT_QPA_PLATFORM=offscreen`.) Dependências de build: `pip install -r requirements-dev.txt`.
 
 ## 🤝 Suporte
 
